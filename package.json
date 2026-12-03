@@ -6,7 +6,7 @@
 	"packageManager": "yarn@1.22.22",
 	"scripts": {
 		"songs": "node scripts/resolve-songs.mjs",
-		"aoc": "node --env-file-if-exists=.env scripts/resolve-aoc.mjs",
+		"aoc": "node scripts/resolve-aoc.mjs",
 		"predev": "node scripts/resolve-songs.mjs && yarn -s aoc",
 		"dev": "vite dev",
 		"prebuild": "node scripts/resolve-songs.mjs && yarn -s aoc",

@@ -5,11 +5,12 @@
  * key) and the list of solution folders from github.com/gamalnhassan/aoc,
  * then writes src/lib/data/aoc.generated.json, which the app imports.
  *
- * Env (put them in .env locally, as repo secrets in CI):
+ * Env (put them in .env locally, in the Cloudflare Pages project's variables for deploys):
  *   AOC_LEADERBOARD_ID  a private leaderboard I'm on (my own one's ID is my user ID)
  *   AOC_VIEW_KEY        the `view_key` from that board's read-only link
  *   AOC_USER_ID         my member ID on that leaderboard (defaults to AOC_LEADERBOARD_ID)
- *   AOC_STRICT=1        fail instead of falling back to the last result (set in CI,
+ *   GITHUB_TOKEN        optional, avoids GitHub's per-IP rate limit on shared build machines
+ *   AOC_STRICT=1        fail instead of falling back to the last result (set for production,
  *                       so a bad key fails the deploy and the live site keeps its stars)
  *
  * Traffic: at most one AoC request per run, and never more often than every 15 min
@@ -30,6 +31,14 @@ const USER_AGENT = 'gnhdev-aoc-stars (personal site build script)';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(__dirname, '../src/lib/data/aoc.generated.json');
+
+// Load .env when running locally (on Cloudflare the vars come from the project
+// settings and there's no .env). process.loadEnvFile needs Node ≥ 20.12.
+try {
+	process.loadEnvFile?.(resolve(__dirname, '../.env'));
+} catch {
+	// no .env — fine
+}
 
 const env = process.env;
 const strict = env.AOC_STRICT === '1';
@@ -93,7 +102,8 @@ const now = Date.now();
 const fresh = prev?.fetchedAt && now - Date.parse(prev.fetchedAt) < MIN_INTERVAL_MS;
 
 let stars = prev?.raw?.stars ?? {};
-let solutionDays = new Set(prev?.raw?.solutionDays ?? []);
+/** @type {Set<number> | null} null = unknown: link every solved day by the day-N convention */
+let solutionDays = prev?.raw?.solutionDays ? new Set(prev.raw.solutionDays) : null;
 let fetchedAt = prev?.fetchedAt ?? null;
 
 if (fresh) {
@@ -113,7 +123,11 @@ if (fresh) {
 	try {
 		solutionDays = await fetchSolutionDays();
 	} catch (err) {
-		console.warn(`⚠︎  aoc: couldn't list solutions (${err.message}) — keeping the last list`);
+		// e.g. GitHub's unauthenticated rate limit on a shared CI IP
+		console.warn(
+			`⚠︎  aoc: couldn't list solutions (${err.message}) — ` +
+				(solutionDays ? 'keeping the last list' : 'linking every solved day')
+		);
 	}
 }
 
@@ -125,7 +139,7 @@ const days = Array.from({ length: DAYS }, (_, i) => {
 		// puzzles unlock at midnight US Eastern = 05:00 UTC
 		unlocked: now >= Date.UTC(YEAR, 11, day, 5),
 		stars: (s[1] ? 1 : 0) + (s[2] ? 1 : 0),
-		solution: solutionDays.has(day)
+		solution: (solutionDays ? solutionDays.has(day) : s[1] != null)
 			? `https://github.com/${REPO}/tree/main/${YEAR}/day-${day}`
 			: null
 	};
@@ -136,7 +150,7 @@ const result = {
 	fetchedAt,
 	repo: `https://github.com/${REPO}/tree/main/${YEAR}`,
 	days,
-	raw: { stars, solutionDays: [...solutionDays].sort((a, b) => a - b) }
+	raw: { stars, solutionDays: solutionDays && [...solutionDays].sort((a, b) => a - b) }
 };
 
 await writeFile(outPath, JSON.stringify(result, null, '\t') + '\n');
