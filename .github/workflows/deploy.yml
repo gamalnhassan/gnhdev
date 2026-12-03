@@ -1,0 +1,51 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Refresh Advent of Code stars during December. Puzzles unlock at 05:00 UTC,
+  # so the first run each day lands shortly after. 4 runs/day → 4 AoC requests/day.
+  schedule:
+    - cron: '15 5,11,17,23 1-26 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
+        env:
+          AOC_LEADERBOARD_ID: ${{ secrets.AOC_LEADERBOARD_ID }}
+          AOC_VIEW_KEY: ${{ secrets.AOC_VIEW_KEY }}
+          AOC_USER_ID: ${{ secrets.AOC_USER_ID }}
+          # a bad key fails the run instead of deploying a page with no stars
+          AOC_STRICT: '1'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
