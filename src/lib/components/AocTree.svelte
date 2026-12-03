@@ -1,11 +1,31 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import type { AocData, AocDay } from '$lib/types';
 
 	// A hand-drawn Christmas tree whose ornaments are my Advent of Code stars:
 	// one ornament per day (silver = part 1, gold = both parts), each linking to
 	// that day's solution. The topper lights up once every star is collected.
-	let { aoc }: { aoc: AocData } = $props();
+	//
+	// It's prerendered with the stars from build time (`initial`), then swaps in
+	// live ones from the Pages Function at /api/aoc (cached there for 15 min).
+	// If that's unavailable (e.g. `vite dev`, or AoC is down) the build-time
+	// stars simply stay.
+	let { aoc: initial }: { aoc: AocData } = $props();
+
+	let live = $state<AocData | null>(null);
+	const aoc = $derived(live ?? initial);
+
+	onMount(() => {
+		const ctrl = new AbortController();
+		fetch('/api/aoc', { signal: ctrl.signal })
+			.then((r) => (r.ok ? r.json() : null))
+			.then((data) => {
+				if (Array.isArray(data?.days) && data.days.length) live = data;
+			})
+			.catch(() => {});
+		return () => ctrl.abort();
+	});
 
 	const total = $derived(aoc.days.reduce((n, d) => n + d.stars, 0));
 	const max = $derived(aoc.days.length * 2);
@@ -48,6 +68,8 @@
 
 <div class="aoc-tree">
 	<div class="note hover-accent">
+		<!-- external link (GitHub), so there's no route to resolve() -->
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 		<a href={aoc.repo} target="_blank" rel="noopener noreferrer" class="note-text">
 			advent of<br />code '{String(aoc.year).slice(2)}<br />
 			<span class="count">{total}/{max} ★</span>
