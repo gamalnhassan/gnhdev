@@ -32,3 +32,21 @@ export interface Song {
 	/** the pop-up caption shown above the widget, e.g. "Currently stuck in my head" */
 	label: string;
 }
+
+export interface AocDay {
+	day: number;
+	/** has the puzzle been released yet (as of the last build) */
+	unlocked: boolean;
+	stars: 0 | 1 | 2;
+	/** link to my solution folder, if I've pushed one */
+	solution: string | null;
+}
+
+export interface AocData {
+	year: number;
+	/** when the stars were last fetched from AoC (ISO), null if never */
+	fetchedAt: string | null;
+	/** the year's folder in the solutions repo */
+	repo: string;
+	days: AocDay[];
+}

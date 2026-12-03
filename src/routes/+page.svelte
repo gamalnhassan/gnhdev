@@ -10,10 +10,13 @@
 	import { future } from '$lib/data/future';
 	import { draggable } from '$lib/actions/draggable';
 	import { tap } from '$lib/actions/tap';
-	import type { Song } from '$lib/types';
+	import AocTree from '$lib/components/AocTree.svelte';
+	import type { AocData, Song } from '$lib/types';
 	import songsData from '$lib/data/songs.generated.json';
+	import aocData from '$lib/data/aoc.generated.json';
 
 	const songs = songsData as Song[];
+	const aoc = aocData as AocData;
 
 	// All photos in src/lib/assets/me — Vite bundles + hashes them at build time.
 	const mePhotos = Object.values(
@@ -98,6 +101,9 @@
 	</div>
 
 	<div class="max-w-2xl w-full space-y-16">
+		<!-- Advent of Code tree: top-right corner on desktop, above the intro on mobile -->
+		<AocTree {aoc} />
+
 		<!-- Hero -->
 		<div class="space-y-8 mb-8!">
 			<div class="space-y-4">
